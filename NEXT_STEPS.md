@@ -62,7 +62,7 @@ Incoming payload → extract sender phone + message text
       ↓
 Look up user by phone_number in users table
       ↓
-Not found → sendWhatsAppMessage(sender, "Register at [url] to use BudgetZen")
+Not found → sendWhatsAppMessage(sender, "Register at [url] to use Muhassib Khata")
       ↓
 Message starts with /my-agent (case-insensitive)?
    Yes → extract query → processMessage(userId, query) → sendWhatsAppMessage(sender, "🤖 " + reply)

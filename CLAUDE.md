@@ -1,4 +1,4 @@
-# BudgetZen — WhatsApp Finance Tracker
+# Muhassib Khata — WhatsApp Finance Tracker
 
 A multi-tenant finance tracker that works entirely through WhatsApp. Users message a WhatsApp Business number with plain-language finance entries; the agent parses, categorizes, and stores them. Users query their data with `/my-agent`. A web dashboard provides charts and summaries.
 
@@ -111,7 +111,7 @@ User sends WhatsApp message
 Meta → POST /api/webhook/whatsapp
         ↓
 Is sender's phone number a registered user?
-   No  → reply: "Register at [url] to use BudgetZen"
+   No  → reply: "Register at [url] to use Muhassib Khata"
    Yes → continue
         ↓
 Does message start with /my-agent?

@@ -15,7 +15,7 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: 'BudgetZen',
+  title: 'Muhassib Khata',
   description: 'Your money, your peace of mind.',
 };
 
