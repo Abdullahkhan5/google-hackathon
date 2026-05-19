@@ -139,18 +139,32 @@ function cachedTools(tools: Tool[]): Tool[] {
   ];
 }
 
+interface ImagePayload {
+  base64: string;
+  mimeType: string;
+}
+
 async function runSubAgent(
   systemPrompt: string,
   tools: Tool[],
   userMessage: string,
   handlers: Record<string, ToolHandler>,
   formatFn: (input: Record<string, unknown>) => string,
+  image?: ImagePayload,
 ): Promise<string> {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const datedPrompt = `Today's date: ${today}. Use this as transaction_date when the user does not mention a date.\n\n${systemPrompt}`;
-  const messages: MessageParam[] = [{ role: 'user', content: userMessage }];
+
+  const userContent: MessageParam['content'] = image
+    ? [
+        { type: 'image', source: { type: 'base64', media_type: image.mimeType as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp', data: image.base64 } },
+        { type: 'text', text: userMessage || 'Please read this receipt and log the transaction.' },
+      ]
+    : userMessage;
+
+  const messages: MessageParam[] = [{ role: 'user', content: userContent }];
 
   while (true) {
     const response = await claude.messages.create({
@@ -194,13 +208,20 @@ async function runSubAgent(
   return "I couldn't process that request.";
 }
 
-export async function processMessage(userId: string, message: string): Promise<string> {
+export async function processMessage(userId: string, message: string, image?: ImagePayload): Promise<string> {
+  const orchContent: MessageParam['content'] = image
+    ? [
+        { type: 'image', source: { type: 'base64', media_type: image.mimeType as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp', data: image.base64 } },
+        { type: 'text', text: message || 'What transaction is shown in this receipt?' },
+      ]
+    : message;
+
   const orchResponse = await claude.messages.create({
     model: MODEL,
     max_tokens: 512,
     system: cachedSystem(orchestrator.systemPrompt),
     tools: cachedTools(orchestrator.tools),
-    messages: [{ role: 'user', content: message }],
+    messages: [{ role: 'user', content: orchContent }],
   });
 
   const intentBlock = orchResponse.content.find(
@@ -215,26 +236,26 @@ export async function processMessage(userId: string, message: string): Promise<s
     case 'add':
       return runSubAgent(addAgent.systemPrompt, addAgent.tools, message, {
         add_item: input => addItem(userId, input as unknown as Parameters<typeof addItem>[1]),
-      }, formatAddResponse);
+      }, formatAddResponse, image);
 
     case 'remove':
       return runSubAgent(removeAgent.systemPrompt, removeAgent.tools, message, {
         remove_item: input => removeItem(userId, input as unknown as Parameters<typeof removeItem>[1]),
-      }, formatRemoveResponse);
+      }, formatRemoveResponse, image);
 
     case 'search':
     case 'search_by_time':
       return runSubAgent(searchAgent.systemPrompt, searchAgent.tools as Tool[], message, {
         search_item: input => searchItem(userId, input as unknown as Parameters<typeof searchItem>[1]),
         search_item_by_time_period: input => searchItemByTimePeriod(userId, input as unknown as Parameters<typeof searchItemByTimePeriod>[1]),
-      }, formatSearchResponse);
+      }, formatSearchResponse, image);
 
     case 'calculate_total':
     case 'calculate_savings':
       return runSubAgent(calculationAgent.systemPrompt, calculationAgent.tools, message, {
         calculate_total_cost: input => calculateTotalCost(userId, input as unknown as Parameters<typeof calculateTotalCost>[1]),
         calculate_savings: input => calculateSavings(userId, input as unknown as Parameters<typeof calculateSavings>[1]),
-      }, formatCalculationResponse);
+      }, formatCalculationResponse, image);
 
     default:
       return "I'm not sure what you'd like to do. Try something like \"I spent 500 at Carrefour\" or \"show me this month's expenses\".";
