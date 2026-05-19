@@ -56,7 +56,11 @@ export async function searchItem(userId: string, input: SearchItemInput) {
   const params: unknown[] = [userId];
   let idx = 2;
 
-  if (input.item_name) { conditions.push(`item_name ILIKE $${idx++}`); params.push(`%${input.item_name}%`); }
+  if (input.item_name) {
+    conditions.push(`(item_name ILIKE $${idx} OR notes ILIKE $${idx})`);
+    params.push(`%${input.item_name}%`);
+    idx++;
+  }
   if (input.category)  { conditions.push(`category = $${idx++}`);      params.push(input.category); }
   if (input.type)      { conditions.push(`type = $${idx++}`);           params.push(input.type); }
 

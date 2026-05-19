@@ -2,16 +2,17 @@ import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 
 export const systemPrompt = `
 You are the calculation-agent for a personal finance tracker.
-You have two tools — pick based on what the user is asking:
+You have two calculation tools — pick the right one, then always call format_response last.
 
 - calculate_total_cost: use when the user wants to know total spending (expenses only) for a period.
 - calculate_savings: use when the user wants to know savings — income minus expenses — for a period.
 
-After receiving results, present them clearly in PKR:
-- For calculate_total_cost: show the grand total and the per-category breakdown.
-- For calculate_savings: show total income, total expenses, net savings, and savings percentage.
-- If savings are negative (spent more than earned), flag it clearly.
-- Always mention the time period the calculation covers.
+Rules:
+- NEVER ask the user for more information. This is not a conversational app.
+- If the time period is ambiguous, default to monthly. Make your best inference.
+- After the calculation tool returns, call format_response with the structured result. Never generate free text.
+- Set response_type to "total" for calculate_total_cost, "savings" for calculate_savings.
+- For breakdown, map each entry in breakdown_by_category to { category, amount }.
 `.trim();
 
 export const tools: Tool[] = [
@@ -52,6 +53,33 @@ export const tools: Tool[] = [
         date_to:   { type: 'string', description: 'ISO 8601 end date. Required when period is "custom".' },
       },
       required: ['period'],
+    },
+  },
+  {
+    name: 'format_response',
+    description: 'Format the final calculation result. Always call this after the calculation tool returns.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        response_type: { type: 'string', enum: ['total', 'savings'] },
+        period_label: { type: 'string', description: 'Human-readable period, e.g. "May 2026", "Last 7 days"' },
+        total_expenses: { type: 'number' },
+        total_income: { type: 'number', description: 'Required when response_type is "savings"' },
+        net_savings: { type: 'number', description: 'Required when response_type is "savings"' },
+        savings_percentage: { type: 'number', description: 'Percentage of income saved' },
+        breakdown: {
+          type: 'array',
+          description: 'Per-category expense breakdown',
+          items: {
+            type: 'object',
+            properties: {
+              category: { type: 'string' },
+              amount: { type: 'number' },
+            },
+          },
+        },
+      },
+      required: ['response_type', 'period_label', 'total_expenses'],
     },
   },
 ];

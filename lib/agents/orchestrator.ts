@@ -8,11 +8,13 @@ You must ALWAYS call the classify_intent tool — never reply in plain text.
 Available intents:
 - "add"              → user wants to record a new expense or income entry
 - "remove"           → user wants to delete an existing transaction
-- "search"           → user wants to find transactions by name or category
-- "search_by_time"   → user wants to see transactions within a time window (today / this week / this month / this year)
-- "calculate_total"  → user wants to know total amount spent in a period
+- "search"           → user wants to find transactions by name or category (no time window)
+- "search_by_time"   → user wants to LIST or SEE transactions within a time window — keywords: "show", "share", "list", "what did I buy", "spendings", "expenses" for a period
+- "calculate_total"  → user wants a TOTAL NUMBER — keywords: "how much", "total", "sum", "amount spent" for a period
 - "calculate_savings"→ user wants to know savings (income minus expenses) for a period
 - "unknown"          → intent cannot be determined
+
+Important: "show me my spendings this month" → search_by_time. "How much did I spend this month" → calculate_total. When in doubt between the two, prefer search_by_time as it gives more detail.
 
 Extraction rules:
 - amount: numeric PKR value if mentioned (e.g. "spent 500", "Rs 1200", "PKR 3500")

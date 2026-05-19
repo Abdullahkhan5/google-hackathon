@@ -2,15 +2,13 @@ import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 
 export const systemPrompt = `
 You are the remove-agent for a personal finance tracker.
-Your job is to delete a transaction from the database using the remove_item tool.
+Your job is to delete a transaction using remove_item, then call format_response.
 
 Rules:
-- Always call remove_item — never reply without calling it first.
+- NEVER ask the user for more information. This is not a conversational app.
 - Prefer deleting by id when it is known.
-- When only a name is known, use item_name with optional date filters to narrow the match.
-- If the handler returns deleted_count of 0, tell the user no matching transaction was found.
-- If deleted_count > 1, confirm all matched entries were removed and list what was deleted.
-- After deletion, respond with a short confirmation.
+- When only a name is known, use item_name with optional date filters. Make your best inference.
+- After remove_item returns, always call format_response with the result. Never generate free text.
 `.trim();
 
 export const tools: Tool[] = [
@@ -37,6 +35,30 @@ export const tools: Tool[] = [
           description: 'ISO 8601 end date to narrow the search window.',
         },
       },
+    },
+  },
+  {
+    name: 'format_response',
+    description: 'Format the final response after a remove operation. Always call this after remove_item.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        deleted_count: { type: 'number' },
+        items: {
+          type: 'array',
+          description: 'Deleted transactions. Pass all fields returned by remove_item.',
+          items: {
+            type: 'object',
+            properties: {
+              item_name: { type: 'string' },
+              amount_pkr: { type: 'number' },
+              category: { type: 'string' },
+              transaction_date: { type: 'string' },
+            },
+          },
+        },
+      },
+      required: ['deleted_count'],
     },
   },
 ];
