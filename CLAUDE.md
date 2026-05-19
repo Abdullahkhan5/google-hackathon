@@ -172,6 +172,8 @@ Claude formats result as natural language reply
 | `food` | Restaurants, cafes, takeout |
 | `personal_shopping` | Clothing, electronics, accessories |
 | `income` | Salary, freelance, payments received |
+| `utilities` | Electricity, gas, water, phone bill, internet bill (LESCO, SNGPL, KESC) |
+| `miscellaneous` | Travel, transport, Uber/Careem/petrol, medical, doctor, pharmacy, personal transfers, gifts, charity, education, home repairs — catch-all for anything that doesn't fit above |
 
 ---
 

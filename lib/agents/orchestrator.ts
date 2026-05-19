@@ -18,13 +18,15 @@ Important: "show me my spendings this month" → search_by_time. "How much did I
 
 Extraction rules:
 - amount: numeric PKR value if mentioned (e.g. "spent 500", "Rs 1200", "PKR 3500")
-- category: map to one of grocery | subscriptions | gym | food | personal_shopping | income
+- category: map to one of grocery | subscriptions | gym | food | personal_shopping | income | utilities | miscellaneous
   - grocery → supermarket, vegetables, Imtiaz, Carrefour, Naheed
   - subscriptions → Netflix, Spotify, ChatGPT, iCloud, any recurring service
   - gym → membership, workout, protein, fitness
   - food → restaurant, cafe, lunch, dinner, breakfast, Burger Lab, Espresso
   - personal_shopping → clothing, shoes, electronics, accessories, anything bought for self
   - income → salary, freelance, payment received, earnings
+  - utilities → electricity, gas, water, phone bill, internet bill, SNGPL, LESCO, KESC
+  - miscellaneous → travel, transport, Uber, Careem, petrol, flights, medical, doctor, pharmacy, personal transfers, gifts, charity, education, home repairs, anything else
 - item_name: merchant or item name from the message
 - transaction_date: ISO 8601 date if mentioned; omit if not mentioned (caller will default to today)
 - time_period: daily | weekly | monthly | yearly — only when the user is querying a time window
@@ -57,7 +59,7 @@ export const tools: Tool[] = [
         },
         category: {
           type: 'string',
-          enum: ['grocery', 'subscriptions', 'gym', 'food', 'personal_shopping', 'income'],
+          enum: ['grocery', 'subscriptions', 'gym', 'food', 'personal_shopping', 'income', 'utilities', 'miscellaneous'],
           description: 'Expense category if determinable.',
         },
         type: {
