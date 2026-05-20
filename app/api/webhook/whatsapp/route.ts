@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { sendWhatsAppMessage } from '@/lib/whatsapp';
 import { processMessage } from '@/lib/agent-pipeline';
+import { db as firestoreDb } from '@/lib/firebase-admin';
 
 // Meta calls GET to verify the webhook endpoint during setup
 export async function GET(req: NextRequest) {
@@ -46,14 +47,40 @@ export async function POST(req: NextRequest) {
     const text = message.text.body.trim();
     console.log(`[Webhook] Message from ${senderPhone}: "${text}"`);
 
-    // Look up registered user by phone number (strip leading + if stored without it)
-    const result = await pool.query(
-      "SELECT id FROM users WHERE phone_number IN ($1, $2)",
-      [`+${senderPhone}`, senderPhone]
-    );
-    console.log(`[Webhook] DB lookup for ${senderPhone}: ${result.rows.length} row(s) found`);
+    let userId: string | null = null;
 
-    if (result.rows.length === 0) {
+    // 1. Try Firestore lookup
+    try {
+      const usersRef = firestoreDb.collection('users');
+      // Query with plus prefix
+      let userQuery = await usersRef.where('phone_number', '==', `+${senderPhone}`).limit(1).get();
+      if (userQuery.empty) {
+        // Query without plus prefix
+        userQuery = await usersRef.where('phone_number', '==', senderPhone).limit(1).get();
+      }
+
+      if (!userQuery.empty) {
+        userId = userQuery.docs[0].id;
+        console.log(`[Webhook] Found Firestore user: ${userId} for phone: ${senderPhone}`);
+      }
+    } catch (firestoreErr) {
+      console.error('[Webhook] Firestore user lookup failed:', firestoreErr);
+    }
+
+    // 2. Fall back to PostgreSQL lookup if not found in Firestore
+    if (!userId) {
+      const result = await pool.query(
+        "SELECT id FROM users WHERE phone_number IN ($1, $2)",
+        [`+${senderPhone}`, senderPhone]
+      );
+      console.log(`[Webhook] PostgreSQL DB lookup for ${senderPhone}: ${result.rows.length} row(s) found`);
+
+      if (result.rows.length > 0) {
+        userId = result.rows[0].id;
+      }
+    }
+
+    if (!userId) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://your-app.com';
       await sendWhatsAppMessage(
         senderPhone,
@@ -61,8 +88,6 @@ export async function POST(req: NextRequest) {
       );
       return NextResponse.json({ ok: true });
     }
-
-    const userId: string = result.rows[0].id;
 
     // /my-agent prefix → query mode; anything else → log mode
     const isQuery = /^\/my-agent\s+/i.test(text);

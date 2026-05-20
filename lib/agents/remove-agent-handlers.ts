@@ -1,4 +1,10 @@
 import pool from '../db';
+import { db as firestoreDb } from '../firebase-admin';
+
+function isUuid(id: string): boolean {
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(id);
+}
 
 interface RemoveItemInput {
   id?: string;
@@ -8,6 +14,56 @@ interface RemoveItemInput {
 }
 
 export async function removeItem(userId: string, input: RemoveItemInput) {
+  if (!isUuid(userId)) {
+    if (input.id) {
+      const docRef = firestoreDb.collection('transactions').doc(input.id);
+      const doc = await docRef.get();
+      if (!doc.exists || doc.data()?.user_id !== userId) {
+        return { success: false, deleted_count: 0, message: 'No transaction found with that id.' };
+      }
+      const data = doc.data()!;
+      await docRef.delete();
+      return { success: true, deleted_count: 1, message: `Deleted "${data.item_name}" (PKR ${data.amount_pkr}).` };
+    }
+
+    if (input.item_name) {
+      let query = firestoreDb.collection('transactions')
+        .where('user_id', '==', userId);
+
+      const snapshot = await query.get();
+      const docsToDelete = snapshot.docs.filter(doc => {
+        const data = doc.data();
+        const nameMatches = (data.item_name as string).toLowerCase().includes(input.item_name!.toLowerCase());
+        let dateMatches = true;
+        if (input.date_from) {
+          dateMatches = dateMatches && (new Date(data.transaction_date) >= new Date(input.date_from));
+        }
+        if (input.date_to) {
+          dateMatches = dateMatches && (new Date(data.transaction_date) <= new Date(input.date_to));
+        }
+        return nameMatches && dateMatches;
+      });
+
+      if (docsToDelete.length === 0) {
+        return { success: false, deleted_count: 0, message: `No transactions found matching "${input.item_name}".` };
+      }
+
+      const batch = firestoreDb.batch();
+      for (const doc of docsToDelete) {
+        batch.delete(doc.ref);
+      }
+      await batch.commit();
+
+      return {
+        success: true,
+        deleted_count: docsToDelete.length,
+        message: `Deleted ${docsToDelete.length} transaction(s): ${docsToDelete.map(d => `"${d.data().item_name}" (PKR ${d.data().amount_pkr})`).join(', ')}.`,
+      };
+    }
+
+    return { success: false, deleted_count: 0, message: 'Provide either an id or item_name to remove.' };
+  }
+
   if (input.id) {
     const { rows } = await pool.query(
       'SELECT * FROM transactions WHERE id = $1 AND user_id = $2',

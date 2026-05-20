@@ -13,6 +13,7 @@
     "@anthropic-ai/sdk": "^0.95.1",
     "bcryptjs": "^3.0.3",
     "dotenv": "^16.6.1",
+    "firebase-admin": "^13.10.0",
     "jose": "^6.2.3",
     "next": "16.2.6",
     "pg": "^8.20.0",

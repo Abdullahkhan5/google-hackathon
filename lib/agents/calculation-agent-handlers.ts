@@ -1,4 +1,10 @@
 import pool from '../db';
+import { db as firestoreDb } from '../firebase-admin';
+
+function isUuid(id: string): boolean {
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(id);
+}
 
 interface PeriodInput {
   period: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
@@ -40,6 +46,43 @@ function formatPKR(amount: number) {
 }
 
 export async function calculateTotalCost(userId: string, input: TotalCostInput) {
+  if (!isUuid(userId)) {
+    const { from, to, label } = getDateRange(input.period, input.date_from, input.date_to);
+    let query = firestoreDb.collection('transactions')
+      .where('user_id', '==', userId)
+      .where('type', '==', 'expense');
+    
+    const snapshot = await query.get();
+    let txs = snapshot.docs.map(doc => doc.data());
+
+    // Filter in JS
+    const fromTime = new Date(from).getTime();
+    const toTime = new Date(to).getTime();
+    txs = txs.filter(t => {
+      const tTime = new Date(t.transaction_date).getTime();
+      return tTime >= fromTime && tTime <= toTime;
+    });
+
+    if (input.category) {
+      txs = txs.filter(t => t.category === input.category);
+    }
+
+    const breakdown: Record<string, number> = {};
+    for (const t of txs) {
+      breakdown[t.category] = (breakdown[t.category] ?? 0) + Number(t.amount_pkr);
+    }
+
+    const total = txs.reduce((sum, r) => sum + Number(r.amount_pkr), 0);
+
+    return {
+      period_label: label,
+      total,
+      total_formatted: formatPKR(total),
+      breakdown_by_category: breakdown,
+      transaction_count: txs.length,
+    };
+  }
+
   const { from, to, label } = getDateRange(input.period, input.date_from, input.date_to);
 
   const conditions = [`user_id = $1`, `type = 'expense'`, `transaction_date >= $2`, `transaction_date <= $3`];
@@ -72,6 +115,48 @@ export async function calculateTotalCost(userId: string, input: TotalCostInput) 
 }
 
 export async function calculateSavings(userId: string, input: PeriodInput) {
+  if (!isUuid(userId)) {
+    const { from, to, label } = getDateRange(input.period, input.date_from, input.date_to);
+    let query = firestoreDb.collection('transactions')
+      .where('user_id', '==', userId);
+    
+    const snapshot = await query.get();
+    let txs = snapshot.docs.map(doc => doc.data());
+
+    // Filter in JS
+    const fromTime = new Date(from).getTime();
+    const toTime = new Date(to).getTime();
+    txs = txs.filter(t => {
+      const tTime = new Date(t.transaction_date).getTime();
+      return tTime >= fromTime && tTime <= toTime;
+    });
+
+    const incomeTxs = txs.filter(t => t.type === 'income');
+    const expenseTxs = txs.filter(t => t.type === 'expense');
+
+    const totalIncome = incomeTxs.reduce((sum, r) => sum + Number(r.amount_pkr), 0);
+    const totalExpense = expenseTxs.reduce((sum, r) => sum + Number(r.amount_pkr), 0);
+    const savings = totalIncome - totalExpense;
+    const savingsPct = totalIncome > 0 ? Math.round((savings / totalIncome) * 100 * 10) / 10 : null;
+
+    const breakdown: Record<string, number> = {};
+    for (const t of expenseTxs) {
+      breakdown[t.category] = (breakdown[t.category] ?? 0) + Number(t.amount_pkr);
+    }
+
+    return {
+      period_label: label,
+      total_income: totalIncome,
+      total_income_formatted: formatPKR(totalIncome),
+      total_expense: totalExpense,
+      total_expense_formatted: formatPKR(totalExpense),
+      savings,
+      savings_formatted: formatPKR(savings),
+      savings_percentage: savingsPct,
+      breakdown_by_category: breakdown,
+    };
+  }
+
   const { from, to, label } = getDateRange(input.period, input.date_from, input.date_to);
   const params = [userId, from, to];
 

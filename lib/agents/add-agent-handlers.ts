@@ -1,5 +1,11 @@
 import { randomUUID } from 'crypto';
 import pool from '../db';
+import { db as firestoreDb } from '../firebase-admin';
+
+function isUuid(id: string): boolean {
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(id);
+}
 
 interface AddItemInput {
   item_name: string;
@@ -11,6 +17,26 @@ interface AddItemInput {
 }
 
 export async function addItem(userId: string, input: AddItemInput) {
+  if (!isUuid(userId)) {
+    const id = randomUUID();
+    await firestoreDb.collection('transactions').doc(id).set({
+      user_id: userId,
+      item_name: input.item_name,
+      amount_pkr: input.amount_pkr,
+      type: input.type,
+      category: input.category,
+      transaction_date: input.transaction_date,
+      created_at: new Date().toISOString(),
+      notes: input.notes ?? null,
+    });
+
+    return {
+      success: true,
+      id,
+      message: `Added "${input.item_name}" — PKR ${input.amount_pkr} (${input.type} / ${input.category})`,
+    };
+  }
+
   const id = randomUUID();
 
   await pool.query(
@@ -25,3 +51,4 @@ export async function addItem(userId: string, input: AddItemInput) {
     message: `Added "${input.item_name}" — PKR ${input.amount_pkr} (${input.type} / ${input.category})`,
   };
 }
+
