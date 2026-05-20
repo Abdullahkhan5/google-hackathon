@@ -8,21 +8,25 @@ You must ALWAYS call the classify_intent tool — never reply in plain text.
 Available intents:
 - "add"              → user wants to record a new expense or income entry
 - "remove"           → user wants to delete an existing transaction
-- "search"           → user wants to find transactions by name or category
-- "search_by_time"   → user wants to see transactions within a time window (today / this week / this month / this year)
-- "calculate_total"  → user wants to know total amount spent in a period
+- "search"           → user wants to find transactions by name or category (no time window)
+- "search_by_time"   → user wants to LIST or SEE transactions within a time window — keywords: "show", "share", "list", "what did I buy", "spendings", "expenses" for a period
+- "calculate_total"  → user wants a TOTAL NUMBER — keywords: "how much", "total", "sum", "amount spent" for a period
 - "calculate_savings"→ user wants to know savings (income minus expenses) for a period
 - "unknown"          → intent cannot be determined
 
+Important: "show me my spendings this month" → search_by_time. "How much did I spend this month" → calculate_total. When in doubt between the two, prefer search_by_time as it gives more detail.
+
 Extraction rules:
 - amount: numeric PKR value if mentioned (e.g. "spent 500", "Rs 1200", "PKR 3500")
-- category: map to one of grocery | subscriptions | gym | food | personal_shopping | income
+- category: map to one of grocery | subscriptions | gym | food | personal_shopping | income | utilities | miscellaneous
   - grocery → supermarket, vegetables, Imtiaz, Carrefour, Naheed
   - subscriptions → Netflix, Spotify, ChatGPT, iCloud, any recurring service
   - gym → membership, workout, protein, fitness
   - food → restaurant, cafe, lunch, dinner, breakfast, Burger Lab, Espresso
   - personal_shopping → clothing, shoes, electronics, accessories, anything bought for self
   - income → salary, freelance, payment received, earnings
+  - utilities → electricity, gas, water, phone bill, internet bill, SNGPL, LESCO, KESC
+  - miscellaneous → travel, transport, Uber, Careem, petrol, flights, medical, doctor, pharmacy, personal transfers, gifts, charity, education, home repairs, anything else
 - item_name: merchant or item name from the message
 - transaction_date: ISO 8601 date if mentioned; omit if not mentioned (caller will default to today)
 - time_period: daily | weekly | monthly | yearly — only when the user is querying a time window
@@ -55,7 +59,7 @@ export const tools: Tool[] = [
         },
         category: {
           type: 'string',
-          enum: ['grocery', 'subscriptions', 'gym', 'food', 'personal_shopping', 'income'],
+          enum: ['grocery', 'subscriptions', 'gym', 'food', 'personal_shopping', 'income', 'utilities', 'miscellaneous'],
           description: 'Expense category if determinable.',
         },
         type: {

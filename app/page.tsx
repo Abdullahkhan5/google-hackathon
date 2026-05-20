@@ -29,7 +29,7 @@ interface DashboardData {
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-// All colors are strictly from the BudgetZen palette:
+// All colors are strictly from the Muhassib Khata palette:
 // Primary mint #10B981, Primary-dark #059669, Secondary sky #38BDF8,
 // Sky-deep #0EA5E9, Warning amber #F59E0B, Neutral stone #78716C
 const CAT: Record<string, { label: string; emoji: string; color: string; bg: string }> = {
@@ -418,7 +418,7 @@ export default function Home() {
             <span style={{ color: '#FFFFFF', fontFamily: 'Manrope, var(--font-manrope, sans-serif)', fontWeight: 800, fontSize: 18 }}>₨</span>
           </div>
           <div>
-            <div style={{ fontFamily: 'Manrope, var(--font-manrope, sans-serif)', fontWeight: 700, fontSize: 17, color: '#1C1917', letterSpacing: '0.01em' }}>BudgetZen</div>
+            <div style={{ fontFamily: 'Manrope, var(--font-manrope, sans-serif)', fontWeight: 700, fontSize: 17, color: '#1C1917', letterSpacing: '0.01em' }}>Muhassib Khata</div>
             <div style={{ fontSize: 12, color: '#78716C', fontFamily: 'Nunito, var(--font-nunito, sans-serif)', marginTop: 1 }}>Your money, your peace of mind</div>
           </div>
         </div>

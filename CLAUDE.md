@@ -1,4 +1,4 @@
-# BudgetZen — WhatsApp Finance Tracker
+# Muhassib Khata — WhatsApp Finance Tracker
 
 A multi-tenant finance tracker that works entirely through WhatsApp. Users message a WhatsApp Business number with plain-language finance entries; the agent parses, categorizes, and stores them. Users query their data with `/my-agent`. A web dashboard provides charts and summaries.
 
@@ -111,7 +111,7 @@ User sends WhatsApp message
 Meta → POST /api/webhook/whatsapp
         ↓
 Is sender's phone number a registered user?
-   No  → reply: "Register at [url] to use BudgetZen"
+   No  → reply: "Register at [url] to use Muhassib Khata"
    Yes → continue
         ↓
 Does message start with /my-agent?
@@ -153,6 +153,12 @@ Claude formats result as natural language reply
 - All handlers are **async** (PostgreSQL is async)
 - All handlers take `userId` as first argument — enforces per-user data isolation
 - Prompt caching enabled on system prompts and tools (ephemeral) to reduce token cost
+- **Non-conversational by design** — agents never ask the user for more details. Each WhatsApp message is stateless (no conversation history), so sub-agents always act on best inference: missing date defaults to today, ambiguous category is inferred from context, ambiguous time period defaults to monthly. Unrecognisable messages return a static hint.
+- **One transaction per message** — no matter how many items are mentioned, the add-agent always creates a single transaction. `item_name` = the store/merchant, `amount_pkr` = the total, `notes` = full item breakdown (e.g. "4500 perfume, 3000 kurta, 1500 body spray"). Notes are always populated when any breakdown or context is present.
+- **Notes are searchable** — `searchItem` matches on both `item_name` and `notes` (ILIKE), so searching "perfume" will find a transaction stored as "Junaid Jamshed" with "perfume" in notes.
+- **"Show/list/share spendings"** routes to `search_by_time` (shows individual items). **"How much/total"** routes to `calculate_total` (shows aggregate). Orchestrator prefers `search_by_time` when ambiguous.
+- **Today's date is injected** into every sub-agent system prompt at runtime so `transaction_date` defaults are always accurate.
+- **Structured responses** — all agent output is formatted deterministically in code via `format_response` tool interception. No markdown, no bold, no emojis. Notes are shown in add confirmations and search results.
 
 ---
 
@@ -166,6 +172,8 @@ Claude formats result as natural language reply
 | `food` | Restaurants, cafes, takeout |
 | `personal_shopping` | Clothing, electronics, accessories |
 | `income` | Salary, freelance, payments received |
+| `utilities` | Electricity, gas, water, phone bill, internet bill (LESCO, SNGPL, KESC) |
+| `miscellaneous` | Travel, transport, Uber/Careem/petrol, medical, doctor, pharmacy, personal transfers, gifts, charity, education, home repairs — catch-all for anything that doesn't fit above |
 
 ---
 

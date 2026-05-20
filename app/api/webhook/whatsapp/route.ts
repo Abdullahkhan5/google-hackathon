@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import pool from '@/lib/db';
 import { sendWhatsAppMessage } from '@/lib/whatsapp';
+import { fetchWhatsAppMedia } from '@/lib/whatsapp-media';
 import { processMessage } from '@/lib/agent-pipeline';
 import { db as firestoreDb } from '@/lib/firebase-admin';
 
@@ -19,8 +20,9 @@ export async function GET(req: NextRequest) {
 
 interface MetaMessage {
   from: string;
-  text?: { body: string };
   type: string;
+  text?: { body: string };
+  image?: { id: string; mime_type: string; caption?: string };
 }
 
 interface MetaWebhookPayload {
@@ -39,13 +41,13 @@ export async function POST(req: NextRequest) {
     const body = await req.json() as MetaWebhookPayload;
 
     const message = body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
-    if (!message || message.type !== 'text' || !message.text?.body) {
+    if (!message || !['text', 'image'].includes(message.type)) {
       return NextResponse.json({ ok: true });
     }
 
     const senderPhone = message.from; // e.g. "923329860704"
-    const text = message.text.body.trim();
-    console.log(`[Webhook] Message from ${senderPhone}: "${text}"`);
+    const text = message.text?.body?.trim() ?? message.image?.caption?.trim() ?? '';
+    console.log(`[Webhook] ${message.type} message from ${senderPhone}${text ? `: "${text}"` : ''}`);
 
     let userId: string | null = null;
 
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://your-app.com';
       await sendWhatsAppMessage(
         senderPhone,
-        `You're not registered yet. Sign up at ${appUrl}/register to use BudgetZen.`
+        `You're not registered yet. Sign up at ${appUrl}/register to use Muhassib Khata.`
       );
       return NextResponse.json({ ok: true });
     }
@@ -93,7 +95,13 @@ export async function POST(req: NextRequest) {
     const isQuery = /^\/my-agent\s+/i.test(text);
     const input = isQuery ? text.replace(/^\/my-agent\s+/i, '').trim() : text;
 
-    const reply = await processMessage(userId, input);
+    let image: { base64: string; mimeType: string } | undefined;
+    if (message.type === 'image' && message.image?.id) {
+      console.log(`[Webhook] Fetching media ${message.image.id}`);
+      image = await fetchWhatsAppMedia(message.image.id);
+    }
+
+    const reply = await processMessage(userId, input, image);
     await sendWhatsAppMessage(senderPhone, isQuery ? `🤖 ${reply}` : reply);
   } catch (err) {
     console.error('Webhook error:', err);

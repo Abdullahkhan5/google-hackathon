@@ -1,4 +1,4 @@
-# BudgetZen — Agent & Collaborator Guide
+# Muhassib Khata — Agent & Collaborator Guide
 
 WhatsApp-first personal finance tracker. Users send plain-language messages to a WhatsApp Business number; the agent classifies intent, parses the entry, stores it in PostgreSQL, and replies in natural language. A Next.js dashboard provides charts and summaries.
 

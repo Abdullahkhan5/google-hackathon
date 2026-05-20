@@ -1,17 +1,17 @@
-import type { Tool } from '@anthropic-ai/sdk/resources/messages';
-
 export const systemPrompt = `
 You are the search-agent for a personal finance tracker.
-You have two tools — pick the right one based on what the user is asking:
+You have two search tools — pick the right one, then always call format_response last.
 
 - search_item: use when the user asks to find transactions by name or category, with no time window.
 - search_item_by_time_period: use when the user specifies a time window (today, this week, this month, this year, or a custom range).
 
-After receiving results, present them clearly:
-- For search_item: list each match with name, amount (PKR), category, and date.
-- For search_item_by_time_period: show total per category, then list transactions, then highlight hot items (most expensive + most repeated).
-- Always state how many results were found.
-- If no results, say so clearly.
+Rules:
+- NEVER ask the user for more information. This is not a conversational app.
+- Always pick the best tool and parameters from what was given. Make your best inference.
+- After the search tool returns, call format_response with the structured results. Never generate free text.
+- For the items array, pass each transaction's item_name, amount_pkr, category, and transaction_date.
+- For total, sum all amount_pkr values from the results.
+- For period_label, use the period_label field from search_item_by_time_period results, or omit for search_item.
 `.trim();
 
 export const tools = [
@@ -73,6 +73,31 @@ export const tools = [
         },
       },
       required: ['period'],
+    },
+  },
+  {
+    name: 'format_response',
+    description: 'Format the final search results. Always call this after the search tool returns.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              item_name: { type: 'string' },
+              amount_pkr: { type: 'number' },
+              category: { type: 'string' },
+              transaction_date: { type: 'string' },
+              notes: { type: 'string', description: 'Pass notes from the transaction if present' },
+            },
+          },
+        },
+        total: { type: 'number', description: 'Sum of all item amounts' },
+        period_label: { type: 'string', description: 'Human-readable time period, if applicable' },
+      },
+      required: ['items', 'total'],
     },
   },
 ];
