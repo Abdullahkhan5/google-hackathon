@@ -37,7 +37,7 @@ class MyApp extends StatelessWidget {
       listenable: serviceManager,
       builder: (context, _) {
         return MaterialApp(
-          title: 'BudgetZen',
+          title: 'Muhassib Khata',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           home: startScreen,

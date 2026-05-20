@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -317,7 +318,7 @@ class MockDatabaseService extends DatabaseService {
   }
 
   @override
-  Future<String> processChatMessage(String message) async {
+  Future<String> processChatMessage(String message, {Uint8List? imageBytes, String? mimeType}) async {
     if (!_isAuthenticated) throw Exception('Unauthorized.');
 
     // 1. If Gemini API Key is available, use it!
@@ -328,17 +329,17 @@ class MockDatabaseService extends DatabaseService {
           apiKey: _geminiApiKey!,
         );
         final systemPrompt = '''
-You are the AI assistant for BudgetZen, a personal finance tracker.
-You analyze the user's plain-language message, extract the intent, and output a raw JSON structure representing the database operation they want to perform.
+You are the AI assistant for Muhassib Khata, a personal finance tracker.
+You analyze the user's plain-language message (and optionally any attached image/receipt), extract the intent, and output a raw JSON structure representing the database operation they want to perform.
 You MUST output ONLY raw JSON. No Markdown formatting or backticks around the JSON.
 
 JSON output structure:
 {
   "intent": "add" | "remove" | "search" | "calculate_total" | "calculate_savings" | "unknown",
-  "item_name": "name of item/merchant (e.g. Netflix, Carrefour, Burger Lab)",
+  "item_name": "name of item/merchant (e.g. Netflix, Carrefour, Burger Lab, K-Electric, Uber)",
   "amount": number,
   "type": "expense" | "income",
-  "category": "grocery" | "subscriptions" | "gym" | "food" | "personal_shopping" | "income",
+  "category": "grocery" | "subscriptions" | "gym" | "food" | "personal_shopping" | "income" | "utilities" | "miscellaneous",
   "transaction_date": "ISO-8601 date (default to today: ${DateTime.now().toIso8601String()})",
   "time_period": "daily" | "weekly" | "monthly" | "yearly",
   "notes": "any extra context"
@@ -350,13 +351,20 @@ Category Rules:
 - gym: workout, membership, protein, sports
 - food: restaurants, dining, cafe, Burger, Espresso, Tea, Lunch
 - personal_shopping: shopping, clothes, shoes, makeup, electronics
+- utilities: electric bill, gas bill, water bill, internet bill, phone bill, utility charges
+- miscellaneous: travel, transport, Uber, Careem, petrol, flights, medical, doctor, pharmacy, gifts, transfers, others
 - income: salary, freelance, profits, cash-in
 - default: if expense, match best category. If income, category MUST be 'income'.
 
 User Message: "$message"
 ''';
         final response = await model.generateContent([
-          Content.text(systemPrompt),
+          imageBytes != null
+              ? Content.multi([
+                  TextPart(systemPrompt),
+                  DataPart(mimeType ?? 'image/jpeg', imageBytes),
+                ])
+              : Content.text(systemPrompt),
         ]);
 
         final text = response.text;
@@ -418,6 +426,12 @@ User Message: "$message"
       } else if (lower.contains('food') || lower.contains('restaurant') || lower.contains('lunch') || lower.contains('dinner') || lower.contains('eat') || lower.contains('burger') || lower.contains('cafe')) {
         parsed['category'] = 'food';
         parsed['item_name'] = 'Food / Restaurant';
+      } else if (lower.contains('bill') || lower.contains('electric') || lower.contains('gas') || lower.contains('water') || lower.contains('internet') || lower.contains('phone')) {
+        parsed['category'] = 'utilities';
+        parsed['item_name'] = 'Utility Bill';
+      } else if (lower.contains('uber') || lower.contains('careem') || lower.contains('petrol') || lower.contains('ride') || lower.contains('travel') || lower.contains('medical') || lower.contains('doctor') || lower.contains('pharmacy')) {
+        parsed['category'] = 'miscellaneous';
+        parsed['item_name'] = 'Miscellaneous';
       } else {
         parsed['category'] = 'personal_shopping';
         parsed['item_name'] = 'Personal Shopping';

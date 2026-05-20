@@ -74,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     // Header
                     Text(
-                      'BudgetZen',
+                      'Muhassib Khata',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.manrope(
                         color: Colors.white,

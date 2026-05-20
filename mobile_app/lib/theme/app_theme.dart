@@ -54,6 +54,18 @@ class AppTheme {
       color: primaryMint,
       bg: const Color(0x1710B981),
     ),
+    'utilities': CategoryStyle(
+      label: 'Utilities',
+      emoji: '⚡',
+      color: const Color(0xFFF59E0B),
+      bg: const Color(0x17F59E0B),
+    ),
+    'miscellaneous': CategoryStyle(
+      label: 'Miscellaneous',
+      emoji: '📦',
+      color: const Color(0xFF8B5CF6),
+      bg: const Color(0x178B5CF6),
+    ),
   };
 
   static CategoryStyle getCategoryStyle(String category) {

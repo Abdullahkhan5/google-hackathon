@@ -89,7 +89,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     // Header
                     Text(
-                      'BudgetZen',
+                      'Muhassib Khata',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.manrope(
                         color: Colors.white,

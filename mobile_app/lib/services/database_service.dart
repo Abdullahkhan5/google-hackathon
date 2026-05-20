@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 
 abstract class DatabaseService extends ChangeNotifier {
   bool get isAuthenticated;
@@ -15,5 +16,6 @@ abstract class DatabaseService extends ChangeNotifier {
   Future<Map<String, dynamic>> getDashboardData();
   Future<void> addTransaction(Map<String, dynamic> tx);
   Future<void> removeTransaction(String id);
-  Future<String> processChatMessage(String message);
+  Future<String> processChatMessage(String message, {Uint8List? imageBytes, String? mimeType});
 }
+

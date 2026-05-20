@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 import '../theme/app_theme.dart';
 import '../services/service_manager.dart';
 
@@ -18,12 +20,16 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isProcessing = false;
   final ScrollController _scrollController = ScrollController();
 
+  Uint8List? _selectedImageBytes;
+  String? _selectedImageMime;
+  String? _selectedImageName;
+
   @override
   void initState() {
     super.initState();
-    // Default greeting from BudgetZen
+    // Default greeting from Muhassib Khata
     _messages.add(ChatMessage(
-      text: "Hello! I am your BudgetZen AI assistant. You can log expenses or ask me questions here.\n\nTry sending messages like:\n• \"spent 500 on food\"\n• \"netflix subscription Rs 1200\"\n• \"what are my total expenses?\"",
+      text: "Hello! I am your Muhassib Khata AI assistant. You can log expenses, track utilities, scan receipt images, or ask me questions here.\n\nTry sending messages like:\n• \"spent 500 on food\"\n• \"K-Electric utility bill Rs 12000\"\n• \"what are my total expenses?\"\n\nOr click the 📷 icon to upload a receipt/bill!",
       isUser: false,
       time: DateTime.now(),
     ));
@@ -48,19 +54,58 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  Future<void> _pickImage() async {
+    try {
+      final picker = ImagePicker();
+      final image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        final ext = image.name.split('.').last.toLowerCase();
+        final mimeType = ext == 'png' ? 'image/png' : 'image/jpeg';
+        setState(() {
+          _selectedImageBytes = bytes;
+          _selectedImageMime = mimeType;
+          _selectedImageName = image.name;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error picking image: $e');
+    }
+  }
+
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _selectedImageBytes == null) return;
+
+    final imageBytes = _selectedImageBytes;
+    final mimeType = _selectedImageMime;
 
     _messageController.clear();
     setState(() {
-      _messages.add(ChatMessage(text: text, isUser: true, time: DateTime.now()));
+      _messages.add(ChatMessage(
+        text: text.isEmpty ? "Sent an image" : text,
+        isUser: true,
+        time: DateTime.now(),
+        imageBytes: imageBytes,
+      ));
+      _selectedImageBytes = null;
+      _selectedImageMime = null;
+      _selectedImageName = null;
       _isProcessing = true;
     });
     _scrollToBottom();
 
     try {
-      final reply = await widget.serviceManager.activeService.processChatMessage(text);
+      final reply = await widget.serviceManager.activeService.processChatMessage(
+        text,
+        imageBytes: imageBytes,
+        mimeType: mimeType,
+      );
       setState(() {
         _messages.add(ChatMessage(text: reply, isUser: false, time: DateTime.now()));
       });
@@ -88,7 +133,7 @@ class _ChatScreenState extends State<ChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'BudgetZen AI Assistant',
+              'Muhassib Khata AI Assistant',
               style: GoogleFonts.manrope(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
@@ -161,6 +206,66 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
 
+          // Image Preview bar
+          if (_selectedImageBytes != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
+                border: Border(
+                  top: BorderSide(color: AppTheme.borderStone),
+                ),
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(
+                      _selectedImageBytes!,
+                      width: 50,
+                      height: 50,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _selectedImageName ?? 'Attached image',
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: AppTheme.textDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'Ready to analyze receipt',
+                          style: GoogleFonts.nunito(
+                            fontSize: 11,
+                            color: AppTheme.neutralStone,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.cancel, color: Colors.red),
+                    onPressed: () {
+                      setState(() {
+                        _selectedImageBytes = null;
+                        _selectedImageMime = null;
+                        _selectedImageName = null;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+
           // Input field
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -173,6 +278,11 @@ class _ChatScreenState extends State<ChatScreen> {
             child: SafeArea(
               child: Row(
                 children: [
+                  IconButton(
+                    icon: const Icon(Icons.add_photo_alternate_rounded, color: AppTheme.primaryMint),
+                    onPressed: _pickImage,
+                    tooltip: 'Attach receipt/image',
+                  ),
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
@@ -263,12 +373,30 @@ class _ChatScreenState extends State<ChatScreen> {
                   color: isMe ? const Color(0xFFBAE6FD) : AppTheme.borderStone,
                 ),
               ),
-              child: Text(
-                message.text,
-                style: GoogleFonts.nunito(
-                  fontSize: 14,
-                  color: AppTheme.textDark,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (message.imageBytes != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.memory(
+                        message.imageBytes!,
+                        height: 200,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    if (message.text.isNotEmpty && message.text != "Sent an image")
+                      const SizedBox(height: 8),
+                  ],
+                  if (message.text.isNotEmpty && message.text != "Sent an image")
+                    Text(
+                      message.text,
+                      style: GoogleFonts.nunito(
+                        fontSize: 14,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -296,10 +424,12 @@ class ChatMessage {
   final String text;
   final bool isUser;
   final DateTime time;
+  final Uint8List? imageBytes;
 
   ChatMessage({
     required this.text,
     required this.isUser,
     required this.time,
+    this.imageBytes,
   });
 }

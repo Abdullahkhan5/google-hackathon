@@ -310,7 +310,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             backgroundColor: Colors.white,
             elevation: 0,
             title: Text(
-              'BudgetZen',
+              'Muhassib Khata',
               style: GoogleFonts.manrope(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
